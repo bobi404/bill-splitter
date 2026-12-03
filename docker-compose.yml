@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # Isi lewat file .env di folder proyek (compose membaca .env otomatis),
+      # atau export langsung di shell sebelum `docker compose up`.
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-opus-5-5}
+      - PORT=3000
+    restart: unless-stopped

@@ -4,7 +4,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod/v4';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import authRoutes from './lib/auth.js';
+import historyRoutes from './lib/history.js';
+import { requireAuth } from './lib/auth.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -111,15 +114,26 @@ function hasCredentials() {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
 
-const app = express();
-app.use(express.json({ limit: '8mb' }));
-app.use(express.static(path.join(here, 'public')));
-// Calculation engine dibagikan agar app.js bisa mengimpornya sebagai module.
-app.use('/shared', express.static(path.join(here, 'shared')));
+function buildApp() {
+  const app = express();
+  // Tunnel (cloudflared) meneruskan X-Forwarded-Proto: agar cookie secure
+  // dan req.ip akurat di belakangan.
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '8mb' }));
+  app.use(express.static(path.join(here, 'public')));
+  // Calculation engine dibagikan agar app.js bisa mengimpornya sebagai module.
+  app.use('/shared', express.static(path.join(here, 'shared')));
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, model: MODEL, keyConfigured: hasCredentials() });
-});
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, model: MODEL, keyConfigured: hasCredentials() });
+  });
+
+  app.use('/api/auth', authRoutes);
+  app.use('/api/history', historyRoutes);
+
+  app.post('/api/extract', requireAuth, extractReceipt);
+  return app;
+}
 
 function parseDataUrl(dataUrl) {
   if (typeof dataUrl !== 'string') return null;
@@ -164,7 +178,7 @@ function normalizeReceipt(raw) {
   return receipt;
 }
 
-app.post('/api/extract', async (req, res) => {
+async function extractReceipt(req, res) {
   if (!hasCredentials()) {
     return res.status(503).json({
       error:
@@ -282,9 +296,15 @@ app.post('/api/extract', async (req, res) => {
     console.error('Unexpected extraction error:', error);
     return res.status(500).json({ error: 'Terjadi kesalahan tak terduga. Coba lagi.' });
   }
-});
+}
 
-app.listen(PORT, () => {
-  console.log(`Smart Bill Splitter berjalan di http://localhost:${PORT}`);
-  console.log(`Model: ${MODEL} | API key: ${hasCredentials() ? 'terpasang' : 'BELUM diatur'}`);
-});
+const isEntry =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isEntry) {
+  buildApp().listen(PORT, () => {
+    console.log(`Smart Bill Splitter berjalan di http://localhost:${PORT}`);
+    console.log(`Model: ${MODEL} | API key: ${hasCredentials() ? 'terpasang' : 'BELUM diatur'}`);
+  });
+}
+
+export { buildApp };

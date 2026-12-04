@@ -480,6 +480,12 @@ async function analyzeReceipt() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dataUrl: imageDataUrl }),
     });
+    if (res.status === 401) {
+      analyzing = false;
+      $('#loadingBox').hidden = true;
+      handleAuthLost();
+      return;
+    }
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(json.error || `Server menolak permintaan (kode ${res.status}).`);
@@ -602,6 +608,272 @@ async function copyShareText() {
     copied = document.execCommand && document.execCommand('copy');
   }
   showToast(copied ? 'Tersalin. Tempel di WhatsApp!' : 'Gagal menyalin. Salin manual dari kotak teks.');
+}
+
+// ---------- auth & riwayat ----------
+
+let currentUser = null;
+
+function renderUserUi() {
+  const avatar = $('#userAvatar');
+  const label = $('#userBtnLabel');
+  const btn = $('#userBtn');
+  if (currentUser) {
+    avatar.hidden = false;
+    avatar.textContent = avatarLetter(currentUser.displayName || currentUser.email);
+    label.textContent = currentUser.displayName || currentUser.email.split('@')[0];
+    btn.setAttribute('aria-label', `Akun ${label.textContent}, buka riwayat`);
+  } else {
+    avatar.hidden = true;
+    avatar.textContent = '';
+    label.textContent = 'Masuk';
+    btn.setAttribute('aria-label', 'Masuk atau daftar');
+  }
+}
+
+async function fetchMe() {
+  try {
+    const res = await fetch('/api/auth/me');
+    currentUser = res.ok ? ((await res.json()).user || null) : null;
+  } catch {
+    currentUser = null;
+  }
+  if (currentUser) {
+    showApp();
+  } else {
+    showGate();
+  }
+}
+
+// ---------- gerbang wajib masuk ----------
+
+let gateMode = 'login';
+
+function showGate() {
+  currentUser = null;
+  document.body.classList.add('locked');
+  $('#authGate').hidden = false;
+  setGateMode('login');
+  renderUserUi();
+}
+
+function showApp() {
+  $('#authGate').hidden = true;
+  document.body.classList.remove('locked');
+  renderUserUi();
+}
+
+// Sesi berakhir di tengah pemakaian: kembali ke gerbang.
+function handleAuthLost() {
+  showGate();
+  showToast('Sesi berakhir. Masuk lagi untuk melanjutkan.');
+}
+
+function setGateMode(mode) {
+  gateMode = mode;
+  $('#gateTitle').textContent = mode === 'login' ? 'Masuk' : 'Daftar';
+  $('#gateNameField').hidden = mode === 'login';
+  $('#gateName').required = mode === 'signup';
+  $('#gateSubmit').textContent = mode === 'login' ? 'Masuk' : 'Buat Akun';
+  $('#gateToggle').textContent =
+    mode === 'login' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk';
+  $('#gatePassword').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+  hideGateError();
+}
+
+function showGateError(message) {
+  const el = $('#gateError');
+  el.textContent = message;
+  el.hidden = false;
+}
+
+function hideGateError() {
+  $('#gateError').hidden = true;
+}
+
+async function submitGate(e) {
+  e.preventDefault();
+  const email = $('#gateEmail').value.trim();
+  const password = $('#gatePassword').value;
+  if (!email || !password) {
+    showGateError('Isi email dan password dulu.');
+    return;
+  }
+  if (gateMode === 'signup' && password.length < 8) {
+    showGateError('Password minimal 8 karakter.');
+    return;
+  }
+  const submit = $('#gateSubmit');
+  submit.disabled = true;
+  try {
+    const body = { email, password };
+    if (gateMode === 'signup') {
+      body.name = $('#gateName').value.trim();
+    }
+    const res = await fetch(`/api/auth/${gateMode === 'login' ? 'login' : 'signup'}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showGateError(json.error || 'Gagal. Coba lagi.');
+      return;
+    }
+    currentUser = json.user;
+    $('#gateForm').reset();
+    showApp();
+    showToast(`Selamat datang, ${currentUser.displayName || currentUser.email.split('@')[0]}!`);
+  } catch {
+    showGateError('Koneksi gagal. Periksa jaringan lalu coba lagi.');
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function saveToHistory() {
+  if (!state.receipt) return;
+  if (!currentUser) {
+    handleAuthLost();
+    return;
+  }
+  const payload = {
+    receipt: state.receipt,
+    participants: state.participants,
+    assignments: state.assignments,
+    mode: state.mode,
+    customAmounts: state.customAmounts,
+    paymentInfo: state.paymentInfo,
+  };
+  try {
+    const res = await fetch('/api/history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        merchant: (state.receipt.merchantName || '').trim() || 'Patungan',
+        totalAmount: state.receipt.grandTotal,
+        payload,
+      }),
+    });
+    if (res.status === 401) {
+      handleAuthLost();
+      return;
+    }
+    if (!res.ok) throw new Error();
+    showToast('Tersimpan ke riwayat.');
+  } catch {
+    showToast('Gagal menyimpan riwayat. Coba lagi.');
+  }
+}
+
+function renderHistoryList(items) {
+  const list = $('#historyList');
+  if (!items || items.length === 0) {
+    list.innerHTML =
+      '<p class="history-status">Belum ada riwayat. Selesaikan satu sesi lalu tekan Simpan ke Riwayat.</p>';
+    return;
+  }
+  list.innerHTML = items
+    .map((it) => {
+      const date = new Date(it.createdAt).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+      const name = it.merchant || 'Patungan';
+      return `<div class="history-item">
+        <button type="button" class="history-open" data-load="${esc(it.id)}" aria-label="Buka riwayat ${esc(name)}">
+          <span class="hi-merchant">${esc(name)}</span>
+          <span class="hi-meta">${esc(date)}</span>
+          <span class="hi-total">${formatRupiah(it.totalAmount)}</span>
+        </button>
+        <button type="button" class="history-del" data-del="${esc(it.id)}" aria-label="Hapus riwayat ${esc(name)}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>`;
+    })
+    .join('');
+}
+
+async function openHistory() {
+  if (!currentUser) {
+    handleAuthLost();
+    return;
+  }
+  $('#userEmail').textContent = currentUser.email;
+  $('#historyList').innerHTML = '<p class="history-status">Memuat riwayat...</p>';
+  openModal('#historyModal');
+  try {
+    const res = await fetch('/api/history');
+    if (res.status === 401) {
+      closeModal($('#historyModal'));
+      handleAuthLost();
+      return;
+    }
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    renderHistoryList(data.items);
+  } catch {
+    $('#historyList').innerHTML =
+      '<p class="history-status">Gagal memuat riwayat. Tutup lalu buka lagi.</p>';
+  }
+}
+
+function applyHistoryPayload(payload) {
+  if (!payload || !payload.receipt || !Array.isArray(payload.receipt.items)) return false;
+  state = {
+    receipt: payload.receipt,
+    participants: Array.isArray(payload.participants) ? payload.participants : [],
+    assignments: payload.assignments && typeof payload.assignments === 'object' ? payload.assignments : {},
+    mode: ['byItem', 'equally', 'custom'].includes(payload.mode) ? payload.mode : 'byItem',
+    customAmounts: payload.customAmounts && typeof payload.customAmounts === 'object' ? payload.customAmounts : {},
+    paymentInfo: typeof payload.paymentInfo === 'string' ? payload.paymentInfo : '',
+    expanded: null,
+  };
+  imageDataUrl = null;
+  showMainUi();
+  renderAll();
+  saveDraft();
+  $('#splitSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return true;
+}
+
+async function loadHistoryEntry(id) {
+  try {
+    const res = await fetch(`/api/history/${encodeURIComponent(id)}`);
+    if (!res.ok) throw new Error();
+    const entry = await res.json();
+    if (applyHistoryPayload(entry.payload)) {
+      closeModal($('#historyModal'));
+      showToast('Riwayat dimuat.');
+    } else {
+      showToast('Data riwayat tidak valid.');
+    }
+  } catch {
+    showToast('Gagal memuat riwayat. Coba lagi.');
+  }
+}
+
+async function deleteHistoryEntry(id) {
+  try {
+    const res = await fetch(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error();
+    showToast('Riwayat dihapus.');
+    openHistory();
+  } catch {
+    showToast('Gagal menghapus. Coba lagi.');
+  }
+}
+
+async function logout() {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST' });
+  } catch {
+    // Logout tetap dianggap berhasil di sisi UI walau jaringan gagal.
+  }
+  closeModal($('#historyModal'));
+  showGate();
+  showToast('Sudah keluar.');
 }
 
 // ---------- event wiring ----------
@@ -789,6 +1061,26 @@ function wireEvents() {
   });
   $('#copyBtn').addEventListener('click', copyShareText);
 
+  // Auth & riwayat
+  $('#userBtn').addEventListener('click', openHistory);
+  $('#gateForm').addEventListener('submit', submitGate);
+  $('#gateToggle').addEventListener('click', () => {
+    setGateMode(gateMode === 'login' ? 'signup' : 'login');
+  });
+  $('#saveBtn').addEventListener('click', saveToHistory);
+  $('#logoutBtn').addEventListener('click', logout);
+  $('#historyList').addEventListener('click', (e) => {
+    const load = e.target.closest('[data-load]');
+    if (load) {
+      loadHistoryEntry(load.dataset.load);
+      return;
+    }
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      deleteHistoryEntry(del.dataset.del);
+    }
+  });
+
   // Edit modal inputs
   $('#editItems').addEventListener('input', (e) => {
     const row = e.target.closest('.edit-item');
@@ -889,6 +1181,7 @@ function init() {
     showUploadUi();
   }
   wireEvents();
+  fetchMe();
 }
 
 init();

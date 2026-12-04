@@ -642,6 +642,154 @@ body {
   color: var(--accent-primary);
 }
 
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Tombol akun di top bar */
+.user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px 6px 8px;
+  background: var(--surface-elevated);
+  border: none;
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 190px;
+  transition: background 0.15s ease;
+}
+.user-btn:hover { background: var(--border-subtle); }
+.user-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: var(--text-on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex: none;
+}
+#userBtnLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Form field generik */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.field input {
+  min-height: 44px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  color: var(--text-primary);
+  font-family: var(--font);
+  font-size: 13px;
+}
+.field input:focus { outline: none; border-color: var(--accent-primary); }
+.field input::placeholder { color: var(--text-secondary); opacity: 0.6; }
+.field-hint { font-size: 11px; color: var(--text-secondary); }
+
+.auth-form { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.form-error {
+  font-size: 12.5px;
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: var(--radius-xs);
+  padding: 8px 12px;
+}
+.btn-primary.compact { min-height: 44px; font-size: 14px; }
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--accent-primary);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+}
+.btn-link:hover { color: var(--accent-hover); text-decoration: underline; }
+
+.btn-ghost.full { width: 100%; margin-top: 12px; }
+
+.user-line { font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.history-list { display: flex; flex-direction: column; gap: 8px; }
+.history-status { font-size: 13px; color: var(--text-secondary); padding: 10px 0; }
+.history-item {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.history-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 10px 12px;
+  color: var(--text-primary);
+  font-family: var(--font);
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+.history-open:hover { background: var(--surface-elevated); }
+.hi-merchant {
+  grid-column: 1;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hi-total {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-primary);
+}
+.hi-meta {
+  grid-column: 1;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.history-del {
+  width: 44px;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.history-del:hover { color: var(--danger); }
+
 /* Modals */
 .modal-backdrop {
   position: fixed;
@@ -816,6 +964,41 @@ button:disabled { cursor: not-allowed; }
 
 /* [hidden] must beat any display rule above (R-26: hidden controls stay dead) */
 [hidden] { display: none !important; }
+
+/* Gerbang wajib masuk: aplikasi tersembunyi sampai sesi valid */
+body.locked .app { display: none; }
+.auth-gate {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-outer);
+  padding: 24px 20px;
+}
+.gate-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 28px 24px 24px;
+}
+.gate-brand {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-primary);
+  margin-bottom: 10px;
+}
+.gate-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.gate-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 6px 0 18px;
+}
 
 /* Participant name is a real button (rename affordance) */
 .participant-name {

@@ -5,14 +5,15 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": ">=22.5"
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.121.0",
+    "bcryptjs": "^3.0.2",
     "express": "^4.21.2",
     "zod": "^3.25.76"
   }

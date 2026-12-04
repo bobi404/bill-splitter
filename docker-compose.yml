@@ -7,6 +7,10 @@ services:
       # Isi lewat file .env di folder proyek (compose membaca .env otomatis),
       # atau export langsung di shell sebelum `docker compose up`.
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL:-}
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-opus-5-5}
       - PORT=3000
+    volumes:
+      # Database SQLite bertahan walau container di-recreate.
+      - ./data:/app/data
     restart: unless-stopped

@@ -38,12 +38,25 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => consoleErrors.push(String(e)));
 
 try {
-  // 1. Halaman awal: empty state upload.
+  // 1. Halaman awal: gerbang wajib masuk menutup aplikasi.
   await page.goto(BASE, { waitUntil: 'networkidle' });
   const pageTitle = await page.title();
   check('judul halaman Smart Bill Splitter', pageTitle.includes('Bill Split'), `title="${pageTitle}"`);
-  check('upload card terlihat', await page.isVisible('#uploadCard'));
-  check('kartu struk tersembunyi sebelum upload', !(await page.isVisible('#receiptCard')));
+  check('gerbang login tampil', await page.isVisible('#authGate'));
+  check('aplikasi tersembunyi sebelum login', !(await page.isVisible('#uploadCard')));
+
+  // Daftar lewat gerbang.
+  await page.click('#gateToggle');
+  check('gerbang beralih ke mode daftar', (await page.textContent('#gateTitle')) === 'Daftar' && (await page.isVisible('#gateNameField')));
+  const gateEmail = `verify-${Date.now()}@test.local`;
+  await page.fill('#gateName', 'Rina');
+  await page.fill('#gateEmail', gateEmail);
+  await page.fill('#gatePassword', 'rahasia-panjang');
+  await page.click('#gateSubmit');
+  await page.waitForSelector('#toast:not([hidden])');
+  check('toast selamat datang muncul', (await page.textContent('#toast')).includes('Selamat datang'));
+  check('aplikasi terbuka setelah daftar', await page.isVisible('#uploadCard'));
+  check('tombol akun menampilkan nama', (await page.textContent('#userBtnLabel')) === 'Rina');
 
   // 2. Demo receipt: alur tanpa API, dilabeli demo (R-38).
   await page.click('#demoBtn');
@@ -155,6 +168,41 @@ try {
   await page.click('#confirmResetBtn');
   await page.screenshot({ path: `${SHOTS}upload-empty.png` });
   check('reset mengembalikan ke upload state', await page.isVisible('#uploadCard'));
+
+  // 12. Riwayat: simpan, muat, dan logout kembali ke gerbang.
+  await page.click('#demoBtn');
+  await page.waitForSelector('#receiptCard:not([hidden])');
+  await page.click('#saveBtn');
+  await page.waitForFunction(() => document.querySelector('#toast') && !document.querySelector('#toast').hidden && document.querySelector('#toast').textContent.includes('Tersimpan'));
+  check('sesi tersimpan ke riwayat', true);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  check('sesi login bertahan, gerbang tidak muncul', await page.isHidden('#authGate'));
+  check('draf struk tetap ada setelah reload', await page.isVisible('#receiptCard'));
+
+  await page.click('#userBtn');
+  await page.waitForSelector('#historyModal:not([hidden])');
+  check('daftar riwayat berisi Warung Nusantara', (await page.textContent('#historyList')).includes('Warung Nusantara'));
+  await page.screenshot({ path: `${SHOTS}history-modal.png` });
+  await page.click('.history-open');
+  await page.waitForFunction(() => document.querySelector('#historyModal').hidden === true);
+  check('riwayat dimuat kembali ke layar', (await page.textContent('#grandTotalDisplay')).includes('137.900'));
+
+  await page.click('#userBtn');
+  await page.waitForSelector('#historyModal:not([hidden])');
+  await page.click('#logoutBtn');
+  await page.waitForSelector('#toast:not([hidden])');
+  check('logout memunculkan gerbang lagi', await page.isVisible('#authGate'));
+  check('aplikasi tersembunyi setelah logout', !(await page.isVisible('#receiptCard')));
+
+  // Login ulang dengan akun yang baru dibuat: alur masuk bekerja.
+  await page.fill('#gateEmail', gateEmail);
+  await page.fill('#gatePassword', 'rahasia-panjang');
+  await page.click('#gateSubmit');
+  await page.waitForFunction(() => document.querySelector('#authGate').hidden === true);
+  const appOpen = await page.evaluate(() => !document.body.classList.contains('locked'));
+  const mainVisible = (await page.isVisible('#uploadCard')) || (await page.isVisible('#receiptCard'));
+  check('login ulang berhasil membuka aplikasi', appOpen && mainVisible);
 
   // 11. Console bersih (R-35).
   check('tanpa error console', consoleErrors.length === 0, consoleErrors.join(' || '));

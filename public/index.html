@@ -11,7 +11,34 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="locked">
+
+  <!-- Gerbang wajib masuk/daftar: tampil sebelum aplikasi -->
+  <section id="authGate" class="auth-gate" hidden>
+    <div class="gate-card">
+      <p class="gate-brand">Smart Bill Splitter</p>
+      <h1 class="gate-title" id="gateTitle">Masuk</h1>
+      <p class="gate-sub">Masuk atau daftar dulu untuk mulai membagi tagihan dan menyimpan riwayatmu.</p>
+      <form id="gateForm" class="auth-form" novalidate>
+        <div class="field" id="gateNameField" hidden>
+          <label for="gateName">Nama tampilan</label>
+          <input type="text" id="gateName" maxlength="40" autocomplete="name" placeholder="Nama kamu">
+        </div>
+        <div class="field">
+          <label for="gateEmail">Email</label>
+          <input type="email" id="gateEmail" autocomplete="email" placeholder="nama@email.com" required>
+        </div>
+        <div class="field">
+          <label for="gatePassword">Password</label>
+          <input type="password" id="gatePassword" autocomplete="current-password" placeholder="Minimal 8 karakter" minlength="8" required>
+        </div>
+        <p class="form-error" id="gateError" role="alert" hidden></p>
+        <button type="submit" id="gateSubmit" class="btn-primary compact">Masuk</button>
+        <button type="button" id="gateToggle" class="btn-link">Belum punya akun? Daftar</button>
+      </form>
+    </div>
+  </section>
+
   <div class="app">
     <header class="topbar">
       <div class="topbar-left">
@@ -23,9 +50,15 @@
         </button>
         <h1 class="topbar-title">Split Bill</h1>
       </div>
-      <button type="button" id="helpBtn" class="icon-btn circle" aria-label="Bantuan cara pembagian">
-        <span aria-hidden="true">?</span>
-      </button>
+      <div class="topbar-right">
+        <button type="button" id="userBtn" class="user-btn">
+          <span class="user-avatar" id="userAvatar" hidden></span>
+          <span id="userBtnLabel">Masuk</span>
+        </button>
+        <button type="button" id="helpBtn" class="icon-btn circle" aria-label="Bantuan cara pembagian">
+          <span aria-hidden="true">?</span>
+        </button>
+      </div>
     </header>
 
     <main id="app" class="content">
@@ -132,6 +165,8 @@
           </span>
           Copy for WhatsApp
         </button>
+
+        <button type="button" id="saveBtn" class="btn-ghost full">Simpan ke Riwayat</button>
       </section>
     </main>
   </div>
@@ -247,6 +282,23 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Modal riwayat -->
+  <div id="historyModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="modal-head">
+        <h2 id="historyTitle" class="modal-title">Riwayat</h2>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="user-line" id="userEmail"></p>
+        <div id="historyList" class="history-list" aria-live="polite"></div>
+        <button type="button" id="logoutBtn" class="btn-ghost small">Keluar</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>

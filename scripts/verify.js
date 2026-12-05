@@ -182,6 +182,11 @@ try {
 
   await page.click('#userBtn');
   await page.waitForSelector('#historyModal:not([hidden])');
+  // Tunggu fetch daftar selesai (Neon ada latensi jaringan + cold start).
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#historyList');
+    return el && !el.textContent.includes('Memuat riwayat');
+  });
   check('daftar riwayat berisi Warung Nusantara', (await page.textContent('#historyList')).includes('Warung Nusantara'));
   await page.screenshot({ path: `${SHOTS}history-modal.png` });
   await page.click('.history-open');

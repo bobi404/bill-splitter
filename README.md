@@ -60,7 +60,29 @@ Credential AI juga bisa datang dari `ant auth login` (SDK membacanya otomatis); 
 docker compose up --build
 ```
 
-Set `ANTHROPIC_API_KEY` di `.env` terlebih dahulu (compose membaca file itu secara otomatis).
+Set `DATABASE_URL`, `DATABASE_APP_URL`, `DB_APP_PASSWORD`, dan `ANTHROPIC_API_KEY` di `.env` terlebih dahulu (compose membaca file itu secara otomatis).
+
+## Deploy ke AWS: satu EC2 di belakang CloudFront
+
+Frontend, `/shared/`, dan API dilayani oleh satu origin (Express di EC2); CloudFront memberi HTTPS, domain `*.cloudfront.net`, dan edge cache untuk aset statis.
+
+1. **EC2** (t3.micro, Ubuntu 24.04). Security group: SSH 22 dari IP kamu, HTTP 80 dari 0.0.0.0/0 (nanti dipadatkan ke prefix list CloudFront).
+2. Di server:
+   ```bash
+   sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
+   sudo usermod -aG docker ubuntu && exit   # login ulang
+   git clone https://github.com/USERNAME/smart-bill-splitter.git && cd smart-bill-splitter
+   cp .env.example .env && nano .env        # DATABASE_URL Neon, DATABASE_APP_URL, DB_APP_PASSWORD, ANTHROPIC_API_KEY
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+   ```
+   Aplikasi live di `http://<IP-EC2>`.
+3. **CloudFront**: satu origin (HTTP 80 ke IP EC2) dengan dua behavior:
+   - `/api/*`: Cache policy `Managed-CachingDisabled` + Origin request policy `Managed-AllViewerExceptHostHeader` (wajib: cookie sesi dan `X-Forwarded-Proto` harus sampai ke server, kalau tidak login rusak diam-diam)
+   - Default `*`: Cache policy `Managed-CachingOptimized`. Agar `index.html` tidak basi lama setelah deploy, pakai cache policy kustom TTL singkat (mis. 60 detik) atau jalankan invalidation satu-liner: `aws cloudfront create-invalidation --distribution-id <ID> --paths "/index.html"`
+4. Update: `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d`.
+5. Hardening setelah jalan: security group port 80 dibatasi ke prefix list CloudFront, `DB_APP_PASSWORD` kuat di server, billing alarm CloudWatch.
+
+Frontend dan backend satu origin, jadi tidak ada CORS dan tidak ada pipeline terpisah; kalau nanti butuh split S3, cukup tambah origin kedua tanpa mengubah backend.
 
 ## Uji
 

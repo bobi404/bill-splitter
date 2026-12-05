@@ -1,0 +1,13 @@
+# Override untuk deployment produksi (satu EC2 di belakang CloudFront).
+# Pemakaian:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#
+# Express mendengarkan PORT=80 di dalam container, dipetakan ke port 80 host.
+# Tag !override menggantikan daftar ports di docker-compose.yml (butuh
+# docker compose v2.24+; Ubuntu 24.04 dan image compose terbaru aman).
+services:
+  app:
+    environment:
+      - PORT=80
+    ports: !override
+      - "80:80"

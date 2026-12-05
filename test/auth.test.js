@@ -1,29 +1,34 @@
-// Test API auth + riwayat: isolasi antar user adalah fokus utamanya.
-// DB_PATH diarahkan ke file sementara sebelum import modul aplikasi.
+// Test API auth + riwayat + RLS: isolasi antar user adalah fokus utamanya.
+// Butuh Postgres: jalankan docker run -d --name pg -e POSTGRES_PASSWORD=test -p 5432:5432 postgres:16
+// lalu:
+//   DATABASE_URL=postgres://postgres:test@localhost:5432/postgres \
+//   DATABASE_APP_URL=postgres://bill_app:bill_app@localhost:5432/postgres npm test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-auth-test-'));
-process.env.DB_PATH = path.join(tmpDir, 'test.db');
+process.env.DATABASE_URL =
+  process.env.DATABASE_URL || 'postgres://postgres:test@localhost:5432/postgres';
+process.env.DATABASE_APP_URL =
+  process.env.DATABASE_APP_URL || 'postgres://bill_app:bill_app@localhost:5432/postgres';
 
 const { buildApp } = await import('../server.js');
-const { closeDb } = await import('../lib/db.js');
+const { sql, adminSql, withUser, closeDb } = await import('../lib/db.js');
 
 let server;
 let base;
 
-before(() => {
-  server = buildApp().listen(0);
+before(async () => {
+  const app = await buildApp();
+  server = app.listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
+  // Mulai bersih tiap run; pembersihan memakai koneksi admin karena
+  // TRUNCATE bukan privilege role aplikasi. Skema dijamin oleh buildApp.
+  await adminSql`TRUNCATE histories, sessions, users CASCADE`;
 });
 
-after(() => {
+after(async () => {
   server.close();
-  closeDb();
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+  await closeDb();
 });
 
 // Klien fetch mini yang menyimpan cookie sesi antar panggilan.
@@ -186,4 +191,52 @@ test('ekstraksi butuh sesi: tanpa login diblokir 401', async () => {
     dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   });
   assert.equal(res.status, 401);
+});
+
+test('RLS: database menolak lintas user walau tanpa filter aplikasi', async () => {
+  // Dua user baru lewat API, masing-masing dengan satu riwayat.
+  const a = makeClient();
+  await a.req('POST', '/api/auth/signup', { email: 'rls-a@test.id', password: 'rahasia-rls' });
+  const savedA = await a.req('POST', '/api/history', {
+    merchant: 'Milik A',
+    totalAmount: 10000,
+    payload: samplePayload(10000),
+  });
+  const idA = (await savedA.json()).id;
+
+  const b = makeClient();
+  const resB = await b.req('POST', '/api/auth/signup', { email: 'rls-b@test.id', password: 'rahasia-rls' });
+  const bobId = (await resB.json()).user.id;
+
+  // 1. Koneksi ber-identitas A hanya melihat baris milik A, walau SELECT tanpa WHERE user_id.
+  const meA = await a.req('GET', '/api/auth/me');
+  const aliceId = (await meA.json()).user.id;
+  const rowsForA = await withUser(aliceId, (tx) => tx`SELECT id, user_id FROM histories`);
+  assert.ok(rowsForA.length >= 1);
+  assert.ok(rowsForA.every((r) => r.user_id === aliceId));
+
+  // 2. Koneksi ber-identitas B tidak melihat riwayat A sama sekali.
+  const rowsForB = await withUser(bobId, (tx) => tx`SELECT id, user_id FROM histories`);
+  assert.equal(rowsForB.length, 0);
+
+  // 3. UPDATE/DELETE lintas user memengaruhi nol baris.
+  const changed = await withUser(bobId, (tx) =>
+    tx`UPDATE histories SET merchant = 'diretas' WHERE id = ${idA} RETURNING 1`
+  );
+  assert.equal(changed.count, 0);
+
+  // 4. INSERT dengan user_id milik orang lain ditolak policy WITH CHECK.
+  await assert.rejects(
+    withUser(bobId, (tx) => tx`
+      INSERT INTO histories (id, user_id, merchant, total_amount, payload, created_at)
+      VALUES ('rls-sneaky', ${idA}, 'bajakan', 1, '{}', 1)`
+    ),
+    (err) => /policy|row-level|42501/i.test(String(err.message) + String(err.code))
+  );
+
+  // 5. Bukti bahwa baris A tetap utuh (tidak tersentuh update/delete B).
+  const stillThere = await withUser(aliceId, (tx) =>
+    tx`SELECT merchant FROM histories WHERE id = ${idA}`
+  );
+  assert.equal(stillThere[0].merchant, 'Milik A');
 });

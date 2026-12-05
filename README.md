@@ -19,24 +19,40 @@ Tiga mode pembagian: **By Item (AI)**, **Split Equally**, dan **Custom**.
 
 ## Menjalankan lokal
 
-Butuh Node.js 22.5+ (database SQLite memakai `node:sqlite` bawaan Node).
+Butuh Node.js 22.5+ (script migrasi memakai `node:sqlite` bawaan) dan PostgreSQL (lokal atau Neon).
 
 ```bash
 npm install
 cp .env.example .env
-# isi ANTHROPIC_API_KEY di .env, atau tanpa key: jalankan `ant auth login`
+# isi DATABASE_URL dan ANTHROPIC_API_KEY di .env
 npm start
 ```
 
-Buka `http://localhost:3000`. Tanpa API key, server tetap jalan dan UI bisa dicoba penuh lewat tombol **struk contoh (demo)**; endpoint ekstraksi akan menjelaskan bahwa key belum diatur.
+Contoh Postgres lokal cepat untuk development:
 
-Credential juga bisa datang dari `ant auth login` (profil OAuth, tanpa API key) karena SDK membacanya otomatis; di Docker gunakan `ANTHROPIC_API_KEY` di `.env`.
+```bash
+docker run -d --name pg -e POSTGRES_PASSWORD=test -p 5432:5432 postgres:16
+# lalu di .env: DATABASE_URL=postgres://postgres:test@localhost:5432/postgres
+```
+
+Untuk **Neon**: ambil Connection String ber-POOLER dari dashboard, isi ke `DATABASE_URL` (SSL aktif otomatis untuk host non-lokal).
+
+Buka `http://localhost:3000`. Tanpa API key, endpoint ekstraksi menjelaskan cara konfigurasi; UI tetap bisa dicoba lewat tombol **struk contoh (demo)**.
+
+Credential AI juga bisa datang dari `ant auth login` (SDK membacanya otomatis); di Docker gunakan `ANTHROPIC_API_KEY` di `.env`.
 
 ## Data & penyimpanan
 
-- Database: **SQLite** via `node:sqlite` (tanpa module native), file di `data/app.db` dengan mode WAL. Folder `data/` di-mount sebagai volume saat pakai Docker, jadi akun dan riwayat bertahan walau container di-recreate.
+- Database: **PostgreSQL** (lokal atau [Neon](https://neon.tech)) via driver `postgres`, skema dibuat otomatis saat startup (`ensureSchema`).
+- **Row Level Security**: tabel `histories` ber-RLS ENABLE + FORCE dengan policy `hist_owner_isolation` (baris hanya terlihat/dapat ditulis oleh transaksi yang menyetel `app.user_id`). Runtime memakai role aplikasi non-owner (`DB_APP_ROLE`) lewat `DATABASE_APP_URL`, semua operasi riwayat dibungkus transaksi `withUser()`; role admin (`DATABASE_URL`) hanya untuk DDL dan migration. Isolasi antar user kini ditaguhkan dua lapis: filter aplikasi DAN policy database, dibuktikan oleh test `RLS: database menolak lintas user`.
+- Migrasi dari SQLite lama (folder `data/` warisan versi awal):
+  ```bash
+  DATABASE_URL=postgresql://... node scripts/migrate-sqlite-to-neon.js
+  ```
+  ID pengguna dipertahankan, sehingga riwayat tetap terhubung ke pemiliknya; sesi lama tidak dipindah (login ulang saja).
 - Password di-hash bcrypt (cost 10); sesi adalah token acak 32 byte di tabel `sessions`, dikirim sebagai cookie httpOnly SameSite=Lax.
 - Login dibatasi 10 percobaan per 15 menit per IP.
+- Untuk produksi: isi `DB_APP_PASSWORD` dengan nilai kuat (default dev: `bill_app`), dan isi `DATABASE_APP_URL` memakai role yang sama.
 
 ## Menjalankan dengan Docker
 
@@ -58,11 +74,12 @@ Unit test mencakup engine kalkulasi: pembagian item bersama, metode largest rema
 
 ```
 server.js           Express: static file, POST /api/extract (Claude vision), GET /api/health
-lib/db.js           SQLite (node:sqlite): skema users, sessions, histories + helper
+lib/db.js           PostgreSQL (postgres.js): skema users, sessions, histories + helper async
 lib/auth.js         Signup/login/logout/me, middleware requireAuth, rate limit login
 lib/history.js      CRUD riwayat per user (selalu difilter user_id)
 shared/calc.js      Engine kalkulasi murni (dipakai frontend, diuji oleh node --test)
 public/             UI mobile-first tanpa build step (HTML, CSS, JS module)
+scripts/            Migrasi SQLite -> Postgres, verifikasi end-to-end, pembuat struk uji
 test/               Unit test engine kalkulasi + API auth/riwayat
 ```
 

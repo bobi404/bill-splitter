@@ -5,9 +5,9 @@ import { z } from 'zod/v4';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import authRoutes from './lib/auth.js';
+import authRoutes, { requireAuth } from './lib/auth.js';
 import historyRoutes from './lib/history.js';
-import { requireAuth } from './lib/auth.js';
+import { ensureSchema, sql } from './lib/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -114,7 +114,8 @@ function hasCredentials() {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 }
 
-function buildApp() {
+async function buildApp() {
+  await ensureSchema();
   const app = express();
   // Tunnel (cloudflared) meneruskan X-Forwarded-Proto: agar cookie secure
   // dan req.ip akurat di belakangan.
@@ -124,8 +125,14 @@ function buildApp() {
   // Calculation engine dibagikan agar app.js bisa mengimpornya sebagai module.
   app.use('/shared', express.static(path.join(here, 'shared')));
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, model: MODEL, keyConfigured: hasCredentials() });
+  app.get('/api/health', async (_req, res) => {
+    let dbOk = true;
+    try {
+      await sql`SELECT 1`;
+    } catch {
+      dbOk = false;
+    }
+    res.json({ ok: true, model: MODEL, keyConfigured: hasCredentials(), db: dbOk });
   });
 
   app.use('/api/auth', authRoutes);
@@ -301,10 +308,17 @@ async function extractReceipt(req, res) {
 const isEntry =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isEntry) {
-  buildApp().listen(PORT, () => {
-    console.log(`Smart Bill Splitter berjalan di http://localhost:${PORT}`);
-    console.log(`Model: ${MODEL} | API key: ${hasCredentials() ? 'terpasang' : 'BELUM diatur'}`);
-  });
+  buildApp()
+    .then((app) => {
+      app.listen(PORT, () => {
+        console.log(`Smart Bill Splitter berjalan di http://localhost:${PORT}`);
+        console.log(`Model: ${MODEL} | API key: ${hasCredentials() ? 'terpasang' : 'BELUM diatur'}`);
+      });
+    })
+    .catch((error) => {
+      console.error('Server gagal start:', error.message);
+      process.exit(1);
+    });
 }
 
 export { buildApp };

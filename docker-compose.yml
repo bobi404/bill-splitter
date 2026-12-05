@@ -6,11 +6,13 @@ services:
     environment:
       # Isi lewat file .env di folder proyek (compose membaca .env otomatis),
       # atau export langsung di shell sebelum `docker compose up`.
+      - DATABASE_URL=${DATABASE_URL:-}
+      - DATABASE_APP_URL=${DATABASE_APP_URL:-}
+      - DB_APP_ROLE=${DB_APP_ROLE:-}
+      - DB_APP_PASSWORD=${DB_APP_PASSWORD:-}
+      - DATABASE_SSL=${DATABASE_SSL:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL:-}
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-opus-5-5}
       - PORT=3000
-    volumes:
-      # Database SQLite bertahan walau container di-recreate.
-      - ./data:/app/data
     restart: unless-stopped

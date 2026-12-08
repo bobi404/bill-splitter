@@ -29,7 +29,7 @@ jobs:
       DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
       DATABASE_APP_URL: postgres://bill_app:bill_app@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24

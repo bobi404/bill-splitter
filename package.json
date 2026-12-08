@@ -17,7 +17,7 @@
     "@neon/env": "^2.1.20",
     "bcryptjs": "^3.0.2",
     "express": "^4.21.2",
-    "postgres": "^3.4.7",
+    "postgres": "^4.2.0",
     "zod": "^4.6.7"
   }
 }

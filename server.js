@@ -1,8 +1,8 @@
+import './lib/env.js'; // Paling awal: memuat .env sebelum modul lain membaca env.
 import express from 'express';
 import Anthropic from '@anthropic-ai/sdk';
 // Skema dari zod/v4 (subpath yang sama dengan helper SDK; API kompatibel).
 import { z } from 'zod/v4';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import authRoutes, { requireAuth } from './lib/auth.js';
@@ -11,31 +11,8 @@ import { ensureSchema, sql } from './lib/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// Minimal .env loader (no dependency). Existing process.env always wins.
-function loadEnvFile() {
-  const envPath = path.join(here, '.env');
-  if (!fs.existsSync(envPath)) return;
-  const text = fs.readFileSync(envPath, 'utf8');
-  for (const rawLine of text.split('\n')) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    const eq = line.indexOf('=');
-    if (eq === -1) continue;
-    const key = line.slice(0, eq).trim();
-    let value = line.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (!(key in process.env)) process.env[key] = value;
-  }
-}
-loadEnvFile();
-
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
+const MODEL = process.env.ANTHROPIC_MODEL || 'glm-4.6v';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // PRD F-01: maks 5 MB
 const ALLOWED_MEDIA = {
   'image/jpeg': 'jpeg',

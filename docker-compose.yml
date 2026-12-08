@@ -13,6 +13,6 @@ services:
       - DATABASE_SSL=${DATABASE_SSL:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL:-}
-      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-claude-opus-5-5}
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-glm-4.6v}
       - PORT=3000
     restart: unless-stopped

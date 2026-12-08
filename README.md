@@ -7,7 +7,7 @@ Dibangun sesuai PRD.md dan DESIGN.md di repositori ini.
 ## Fitur (MVP)
 
 - **Unggah struk** (F-01): foto JPG, PNG, WEBP maksimal 5 MB, via klik atau drag and drop, dengan pratinjau.
-- **Ekstraksi AI vision** (F-02): gambar dikirim ke model vision (default Claude, bisa diganti lewat `ANTHROPIC_MODEL` dan `ANTHROPIC_BASE_URL`), respons JSON divalidasi ketat terhadap skema di sisi server sebelum dipakai frontend.
+- **Ekstraksi AI vision** (F-02): gambar dikirim ke model vision (default `glm-4.6v` via gateway, bisa diganti lewat `ANTHROPIC_MODEL` dan `ANTHROPIC_BASE_URL`; kompatibel juga dengan API Anthropic langsung), respons JSON divalidasi ketat terhadap skema di sisi server sebelum dipakai frontend.
 - **Koreksi manual** (F-03): edit nama, qty, harga, semua komponen biaya, dan grand total lewat modal.
 - **Manajemen peserta** (F-04): tambah, ganti nama, hapus peserta; centang item milik tiap orang; item bersama dibagi rata.
 - **Kalkulasi proporsional** (F-05): pajak dan biaya dibagi mengikuti rasio subtotal belanja tiap orang, dengan pembulatan metode largest remainder agar total selalu persis.
@@ -95,7 +95,7 @@ Unit test mencakup engine kalkulasi: pembagian item bersama, metode largest rema
 ## Struktur
 
 ```
-server.js           Express: static file, POST /api/extract (Claude vision), GET /api/health
+server.js           Express: static file, POST /api/extract (vision model), GET /api/health
 lib/db.js           PostgreSQL (postgres.js): skema users, sessions, histories + helper async
 lib/auth.js         Signup/login/logout/me, middleware requireAuth, rate limit login
 lib/history.js      CRUD riwayat per user (selalu difilter user_id)

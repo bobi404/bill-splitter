@@ -10,6 +10,9 @@ process.env.DATABASE_URL =
   process.env.DATABASE_URL || 'postgres://postgres:test@localhost:5432/postgres';
 process.env.DATABASE_APP_URL =
   process.env.DATABASE_APP_URL || 'postgres://bill_app:bill_app@localhost:5432/postgres';
+// .env memuat DB_APP_PASSWORD produksi; paksa default lokal agar cocok dengan
+// URL di atas, mengikuti perilaku CI yang tidak memuat .env sama sekali.
+process.env.DB_APP_PASSWORD = process.env.DB_APP_PASSWORD || 'bill_app';
 
 const { buildApp } = await import('../server.js');
 const { sql, adminSql, withUser, closeDb } = await import('../lib/db.js');

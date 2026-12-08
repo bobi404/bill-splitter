@@ -54,6 +54,14 @@ Credential AI juga bisa datang dari `ant auth login` (SDK membacanya otomatis); 
 - Login dibatasi 10 percobaan per 15 menit per IP.
 - Untuk produksi: isi `DB_APP_PASSWORD` dengan nilai kuat (default dev: `bill_app`), dan isi `DATABASE_APP_URL` memakai role yang sama.
 
+## CI & security scanning
+
+CI berjalan otomatis di setiap push/PR ke `main` (`.github/workflows/ci.yml`):
+
+1. **Test** — unit + integration (`npm test`) dengan Postgres service container, mencakup test isolasi antar user dan RLS
+
+Hasilnya terlihat di tab **Actions** GitHub. [Dependabot](https://docs.github.com/en/code-security/dependabot) (`.github/dependabot.yml`) membuka PR mingguan untuk update npm, GitHub Actions, dan base image Docker.
+
 ## Menjalankan dengan Docker
 
 ```bash

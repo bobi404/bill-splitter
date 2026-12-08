@@ -260,6 +260,12 @@ async function extractReceipt(req, res) {
         error: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.',
       });
     }
+    if (error instanceof Anthropic.APIConnectionTimeoutError) {
+      return res.status(504).json({
+        error:
+          'Pemrosesan melebihi batas waktu. Foto struk mungkin buram atau sulit dibaca — coba foto yang lebih jelas, lalu ulangi.',
+      });
+    }
     if (error instanceof Anthropic.APIConnectionError) {
       return res.status(504).json({
         error: 'Koneksi ke layanan AI gagal. Periksa jaringan, lalu coba lagi.',

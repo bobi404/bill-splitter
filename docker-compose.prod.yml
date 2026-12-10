@@ -8,6 +8,6 @@
 services:
   app:
     environment:
-      - PORT=80
+      - PORT=443
     ports: !override
-      - "80:80"
+      - "443:443"

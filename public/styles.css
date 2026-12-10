@@ -513,7 +513,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .amount-box input {
-  width: 100%;
+  flex: 1;
+  width: 0;
   min-width: 0;
   background: transparent;
   border: none;
